@@ -1,10 +1,7 @@
-name: Ledger App Builder
+name: Ledger Nano X App Builder
 on:
   workflow_call:
     inputs:
-      app:
-        required: true        # 'nano_s' or 'nano_x'
-        type: string
       runs-on:
         required: false
         type: string
@@ -12,15 +9,17 @@ on:
 
 jobs:
   build:
-    name: Build ${{ inputs.app }}
+    name: Build Bitcoin App
     runs-on: ${{ inputs.runs-on }}
-    container: ghcr.io/ledgerhq/ledger-app-builder/ledger-app-builder:latest
+    # Pin to 4.23.0 for SDK v25.9.0 compatibility with Speculos v0.25.10
+    container: ghcr.io/ledgerhq/ledger-app-builder/ledger-app-builder:4.23.0
     steps:
       - run: |
-          git clone https://github.com/LedgerHQ/app-bitcoin-new.git
+          # Pin to v2.4.1 - last version that worked with HWI CI (PR #795 merged Sept 2025)
+          git clone --branch 2.4.1 --depth 1 https://github.com/LedgerHQ/app-bitcoin-new.git
           cd app-bitcoin-new
-          make DEBUG=1 ${{ inputs.app == 'nano_x' && 'BOLOS_SDK=$NANOX_SDK' || '' }}
+          make DEBUG=1 BOLOS_SDK=$NANOX_SDK
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.app == 'nano_x' && 'ledger_app_nano_x' || 'ledger_app_nano_s' }}
+          name: ledger_app
           path: app-bitcoin-new/bin/app.elf
