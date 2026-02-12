@@ -78,6 +78,7 @@ from .._serialize import (
 from ..common import (
     AddressType,
     Chain,
+    CoinType,
     hash256,
 )
 from .. import _bech32 as bech32
@@ -285,6 +286,7 @@ class TrezorClient(HardwareWalletClient):
         password: Optional[str] = None,
         expert: bool = False,
         chain: Chain = Chain.MAIN,
+        coin_type: CoinType = CoinType.BTC,
         hid_ids: Set[Tuple[int, int]] = HID_IDS,
         webusb_ids: Set[Tuple[int, int]] = WEBUSB_IDS,
         sim_path: str = SIMULATOR_PATH,
@@ -292,7 +294,7 @@ class TrezorClient(HardwareWalletClient):
     ) -> None:
         if password is None:
             password = ""
-        super(TrezorClient, self).__init__(path, password, expert, chain)
+        super(TrezorClient, self).__init__(path, password, expert, chain, coin_type)
         self.simulator = False
         transport = get_path_transport(path, hid_ids, webusb_ids, sim_path)
         if path.startswith('udp'):
@@ -851,7 +853,13 @@ class TrezorClient(HardwareWalletClient):
         return True
 
 
-def enumerate(password: Optional[str] = None, expert: bool = False, chain: Chain = Chain.MAIN, allow_emulators: bool = False) -> List[Dict[str, Any]]:
+def enumerate(
+        password: Optional[str] = None,
+        expert: bool = False,
+        chain: Chain = Chain.MAIN,
+        coin_type: CoinType = CoinType.BTC,
+        allow_emulators: bool = False,
+) -> List[Dict[str, Any]]:
     results = []
     devs = hid.HidTransport.enumerate()
     devs.extend(webusb.WebUsbTransport.enumerate())

@@ -25,7 +25,7 @@ import platform
 from ._base58 import xpub_to_pub_hex, xpub_to_xonly_pub_hex
 from .key import (
     get_bip44_purpose,
-    get_slip44_coin_type,
+    get_bip44_chain,
     H_,
     HARDENED_FLAG,
     is_hardened,
@@ -53,6 +53,7 @@ from .devices import __all__ as all_devs
 from .common import (
     AddressType,
     Chain,
+    CoinType,
 )
 from .hwwclient import HardwareWalletClient
 from .psbt import PSBT
@@ -71,7 +72,14 @@ py_enumerate = enumerate
 
 
 # Get the client for the device
-def get_client(device_type: str, device_path: str, password: Optional[str] = None, expert: bool = False, chain: Chain = Chain.MAIN) -> Optional[HardwareWalletClient]:
+def get_client(
+    device_type: str,
+    device_path: str,
+    password: Optional[str] = None,
+    expert: bool = False,
+    chain: Chain = Chain.MAIN,
+    coin_type: CoinType = CoinType.BTC,
+) -> Optional[HardwareWalletClient]:
     """
     Returns a HardwareWalletClient for the given device type at the device path
 
@@ -80,6 +88,7 @@ def get_client(device_type: str, device_path: str, password: Optional[str] = Non
     :param password: The password to use for this device
     :param expert: Whether the device should be opened in expert mode (prints more information for some commands)
     :param chain: The Chain this client will be using
+    :param coin_type: The CoinType this client will be using
     :return: A :class:`~hwilib.hwwclient.HardwareWalletClient` to interact with the device
     :raises: UnknownDeviceError: if the device type is not known by HWI
     """
@@ -92,7 +101,7 @@ def get_client(device_type: str, device_path: str, password: Optional[str] = Non
     try:
         imported_dev = importlib.import_module('.devices.' + module, __package__)
         client_constructor = getattr(imported_dev, class_name + 'Client')
-        client = client_constructor(device_path, password, expert, chain)
+        client = client_constructor(device_path, password, expert, chain, coin_type)
     except ImportError:
         if client:
             client.close()
@@ -101,7 +110,13 @@ def get_client(device_type: str, device_path: str, password: Optional[str] = Non
     return client
 
 # Get a list of all available hardware wallets
-def enumerate(password: Optional[str] = None, expert: bool = False, chain: Chain = Chain.MAIN, allow_emulators: bool = False) -> List[Dict[str, Any]]:
+def enumerate(
+    password: Optional[str] = None,
+    expert: bool = False,
+    chain: Chain = Chain.MAIN,
+    coin_type: CoinType = CoinType.BTC,
+    allow_emulators: bool = False,
+) -> List[Dict[str, Any]]:
     """
     Enumerate all of the devices that HWI can potentially access.
 
@@ -114,7 +129,7 @@ def enumerate(password: Optional[str] = None, expert: bool = False, chain: Chain
     for module in all_devs:
         try:
             imported_dev = importlib.import_module('.devices.' + module, __package__)
-            result.extend(imported_dev.enumerate(password, expert, chain, allow_emulators))
+            result.extend(imported_dev.enumerate(password, expert, chain, coin_type, allow_emulators))
         except ImportError as e:
             # Warn for ImportErrors, but largely ignore them to allow users not install
             # all device dependencies if only one or some devices are wanted.
@@ -129,6 +144,7 @@ def find_device(
     fingerprint: Optional[str] = None,
     expert: bool = False,
     chain: Chain = Chain.MAIN,
+    coin_type: CoinType = CoinType.BTC,
     allow_emulators: bool = False,
 ) -> Optional[HardwareWalletClient]:
     """
@@ -146,7 +162,7 @@ def find_device(
     :return: A client to interact with the found device
     """
 
-    devices = enumerate(password, expert, chain, allow_emulators)
+    devices = enumerate(password, expert, chain, coin_type, allow_emulators)
     for d in devices:
         if device_type is not None and d['type'] != device_type and d['model'] != device_type:
             continue
@@ -154,7 +170,7 @@ def find_device(
         try:
             assert isinstance(d["type"], str)
             assert isinstance(d["path"], str)
-            client = get_client(d['type'], d['path'], password, expert, chain)
+            client = get_client(d['type'], d['path'], password, expert, chain, coin_type)
             if client is None:
                 raise Exception()
 
@@ -302,7 +318,7 @@ def getdescriptor(
         parsed_path.append(H_(get_bip44_purpose(addr_type)))
 
         # Coin type
-        parsed_path.append(H_(get_slip44_coin_type(client.chain,client.is_rgb)))
+        parsed_path.append(H_(get_bip44_chain(client.chain, client.coin_type)))
 
         # Account
         parsed_path.append(H_(account))

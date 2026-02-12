@@ -58,6 +58,7 @@ from ..key import (
 from ..common import (
     AddressType,
     Chain,
+    CoinType,
 )
 
 import hid
@@ -176,7 +177,13 @@ def _xpubs_equal_ignoring_version(xpub1: bytes, xpub2: bytes) -> bool:
     return xpub1[4:] == xpub2[4:]
 
 
-def enumerate(password: Optional[str] = None, expert: bool = False, chain: Chain = Chain.MAIN, allow_emulators: bool = False) -> List[Dict[str, Any]]:
+def enumerate(
+        password: Optional[str] = None,
+        expert: bool = False,
+        chain: Chain = Chain.MAIN,
+        coin_type: CoinType = CoinType.BTC,
+        allow_emulators: bool = False,
+) -> List[Dict[str, Any]]:
     """
     Enumerate all BitBox02 devices. Bootloaders excluded.
     """
@@ -294,7 +301,14 @@ class BitBox02Simulator():
 
 # This class extends the HardwareWalletClient for BitBox02 specific things
 class Bitbox02Client(HardwareWalletClient):
-    def __init__(self, path: str, password: Optional[str] = None, expert: bool = False, chain: Chain = Chain.MAIN) -> None:
+    def __init__(
+            self,
+            path: str,
+            password: Optional[str] = None,
+            expert: bool = False,
+            chain: Chain = Chain.MAIN,
+            coin_type: CoinType = CoinType.BTC,
+    ) -> None:
         """
         Initializes a new BitBox02 client instance.
         """
@@ -302,7 +316,7 @@ class Bitbox02Client(HardwareWalletClient):
             raise BadArgumentError(
                 "The BitBox02 does not accept a passphrase from the host. Please enable the passphrase option and enter the passphrase on the device during unlock."
             )
-        super().__init__(path, password=password, expert=expert, chain=chain)
+        super().__init__(path, password=password, expert=expert, chain=chain, coin_type=coin_type)
         self.simulator = None
         self.noise_config: BitBoxNoiseConfig = BitBoxNoiseConfig()
 

@@ -35,6 +35,7 @@ from ..errors import (
 from ..common import (
     AddressType,
     Chain,
+    CoinType,
     sha256
 )
 from ..key import (
@@ -127,8 +128,16 @@ class JadeClient(HardwareWalletClient):
         hash_summary = sha256(summary.encode()).hex()
         return 'hwi' + hash_summary[:12]
 
-    def __init__(self, path: str, password: Optional[str] = None, expert: bool = False, chain: Chain = Chain.MAIN, timeout: Optional[int] = None) -> None:
-        super(JadeClient, self).__init__(path, password, expert, chain)
+    def __init__(
+            self,
+            path: str,
+            password: Optional[str] = None,
+            expert: bool = False,
+            chain: Chain = Chain.MAIN,
+            coin_type: CoinType = CoinType.BTC,
+            timeout: Optional[int] = None,
+    ) -> None:
+        super(JadeClient, self).__init__(path, password, expert, chain, coin_type)
         self.jade = JadeAPI.create_serial(path, timeout=timeout)
         self.jade.connect()
 
@@ -532,7 +541,13 @@ class JadeClient(HardwareWalletClient):
         return False
 
 
-def enumerate(password: Optional[str] = None, expert: bool = False, chain: Chain = Chain.MAIN, allow_emulators: bool = False) -> List[Dict[str, Any]]:
+def enumerate(
+        password: Optional[str] = None,
+        expert: bool = False,
+        chain: Chain = Chain.MAIN,
+        coin_type: CoinType = CoinType.BTC,
+        allow_emulators: bool = False,
+) -> List[Dict[str, Any]]:
     results = []
 
     def _get_device_entry(device_model: str, device_path: str) -> Dict[str, Any]:

@@ -3,7 +3,7 @@ from io import BytesIO
 
 from .ledgercomm import Transport
 
-from ...common import Chain
+from ...common import Chain, CoinType
 
 from .command_builder import DefaultInsType
 from .exception import DeviceException
@@ -47,9 +47,10 @@ class TransportClient:
 
 
 class Client:
-    def __init__(self, transport_client: TransportClient, chain: Chain = Chain.MAIN) -> None:
+    def __init__(self, transport_client: TransportClient, chain: Chain = Chain.MAIN, coin_type: CoinType = CoinType.BTC) -> None:
         self.transport_client = transport_client
         self.chain = chain
+        self.coin_type = coin_type
 
     def _apdu_exchange(self, apdu: dict) -> Tuple[int, bytes]:
         try:

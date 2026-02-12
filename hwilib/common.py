@@ -57,6 +57,26 @@ class AddressType(Enum):
             return s
 
 
+class CoinType(Enum):
+    """
+    The type of coin to use
+    """
+    BTC = 0 #: Default Bitcoin coin
+    RGB = 1 #: RGB coin type
+
+    def __str__(self) -> str:
+        return str(self.name).lower()
+
+    def __repr__(self) -> str:
+        return str(self)
+
+    @staticmethod
+    def argparse(s: str) -> Union['CoinType', str]:
+        try:
+            return CoinType[s.upper()]
+        except KeyError:
+            return s
+
 def sha256(s: bytes) -> bytes:
     """
     Perform a single SHA256 hash.

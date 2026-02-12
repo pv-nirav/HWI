@@ -3,7 +3,7 @@ import base64
 from io import BytesIO, BufferedReader
 
 from .command_builder import BitcoinCommandBuilder, BitcoinInsType
-from ...common import Chain
+from ...common import Chain, CoinType
 from .client_command import ClientCommandInterpreter
 from .client_base import Client, TransportClient
 from .client_legacy import LegacyClient
@@ -67,8 +67,10 @@ class NewClient(Client):
     # internal use for testing: if set to True, sign_psbt will not clone the psbt before converting to psbt version 2
     _no_clone_psbt: bool = False
 
-    def __init__(self, comm_client: TransportClient, chain: Chain = Chain.MAIN) -> None:
-        super().__init__(comm_client, chain)
+    def __init__(
+            self, comm_client: TransportClient, chain: Chain = Chain.MAIN, coin_type: CoinType = CoinType.BTC,
+    ) -> None:
+        super().__init__(comm_client, chain, coin_type)
         self.builder = BitcoinCommandBuilder()
 
     # Modifies the behavior of the base method by taking care of SW_INTERRUPTED_EXECUTION responses
@@ -281,20 +283,25 @@ class NewClient(Client):
 
         return base64.b64encode(response).decode('utf-8')
 
-
-def createClient(comm_client: Optional[TransportClient] = None, chain: Chain = Chain.MAIN, debug: bool = False,is_rgb:bool = False) -> Union[LegacyClient, NewClient]:
+def createClient(
+        comm_client: Optional[TransportClient] = None,
+        chain: Chain = Chain.MAIN,
+        coin_type: CoinType = CoinType.BTC,
+        debug: bool = False,
+) -> Union[LegacyClient, NewClient]:
     if comm_client is None:
         comm_client = TransportClient("hid", debug=debug)
 
     base_client = Client(comm_client, chain)
     app_name, app_version, _ = base_client.get_version()
 
-    if is_rgb:
-        if app_name not in ["app", "RGB" , "RGB Test"]:
-            raise NotSupportedError(0x6A82, None, "Ledger is not in either the RGB or RGB Test app")
+    if coin_type == CoinType.RGB:
+        # default Bitcoin app allows custom derivation path despite the warning and confirmation is required
+        if app_name not in ["app", "RGB" , "RGB Test", "Bitcoin", "Bitcoin Test"]:
+            raise NotSupportedError(0x6A82, None, "Ledger is not in either the RGB or RGB Test or Bitcoin app")
     else:
-        if app_name not in ["Bitcoin", "Bitcoin Test", "Bitcoin Legacy", "Bitcoin Test Legacy", "app"]:
-            raise NotSupportedError(0x6A82, None, "Ledger is not in either the Bitcoin or Bitcoin Testnet app")
+        if app_name not in ["Bitcoin", "Bitcoin Test", "RGB" , "RGB Test", "app"]:
+            raise NotSupportedError(0x6A82, None, "Ledger is not in either the Bitcoin, Bitcoin Testnet, RGB, RGB Tesnet app")
 
     app_version_major, app_version_minor, _ = app_version.split(".", 2)
 

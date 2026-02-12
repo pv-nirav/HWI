@@ -10,7 +10,7 @@ from typing import Callable
 from . import commands, __version__
 from ._cli import HWIArgumentParser
 from .errors import handle_errors, DEVICE_NOT_INITIALIZED
-from .common import AddressType, Chain
+from .common import AddressType, Chain, CoinType
 
 try:
     from .ui.ui_bitbox02pairing import Ui_BitBox02PairingDialog
@@ -321,7 +321,7 @@ except ImportError:
     pass
 
 class HWIQt(QMainWindow):
-    def __init__(self, passphrase=None, chain=Chain.MAIN, allow_emulators: bool = False):
+    def __init__(self, passphrase=None, chain=Chain.MAIN, coin_type=CoinType.BTC, allow_emulators: bool = False):
         super(HWIQt, self).__init__()
         self.ui = Ui_MainWindow()
         self.ui.setupUi(self)
@@ -332,6 +332,7 @@ class HWIQt(QMainWindow):
         self.device_info = {}
         self.passphrase = passphrase
         self.chain = chain
+        self.coin_type = coin_type
         self.current_dialog = None
         self.getkeypool_opts = {
             'start': 0,
@@ -373,7 +374,7 @@ class HWIQt(QMainWindow):
             self.client.close()
             self.client = None
 
-        self.devices = commands.enumerate(password=self.passphrase, expert=False, chain=self.chain, allow_emulators=self.allow_emulators)
+        self.devices = commands.enumerate(password=self.passphrase, expert=False, chain=self.chain, coin_type=self.coin_type, allow_emulators=self.allow_emulators)
         self.ui.enumerate_combobox.currentIndexChanged.disconnect()
         self.ui.enumerate_combobox.clear()
         self.ui.enumerate_combobox.addItem('')
@@ -523,6 +524,7 @@ def process_gui_commands(cli_args):
     parser = HWIArgumentParser(description='Hardware Wallet Interface Qt, version {}.\nInteractively access and send commands to a hardware wallet device with a GUI. Responses are in JSON format.'.format(__version__))
     parser.add_argument('--password', '-p', help='Device password if it has one (e.g. DigitalBitbox)', default=None)
     parser.add_argument('--chain', help='Select chain to work with', type=Chain.argparse, choices=list(Chain), default=Chain.MAIN)
+    parser.add_argument('--coin_type', help='Select coin type to work with', type=CoinType.argparse, choices=list(CoinType), default=CoinType.BTC) # type: ignore
     parser.add_argument('--debug', help='Print debug statements', action='store_true')
     parser.add_argument('--version', action='version', version='%(prog)s {}'.format(__version__))
     parser.add_argument("--emulators", help="Enable enumeration and detection of device emulators", action="store_true", dest="allow_emulators")
