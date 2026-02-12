@@ -3,7 +3,7 @@ Keepkey
 *******
 """
 
-from ..common import Chain
+from ..common import Chain, CoinType
 from ..errors import (
     DEVICE_NOT_INITIALIZED,
     DeviceNotReadyError,
@@ -141,7 +141,14 @@ class KeepkeyDebugLinkState(DebugLinkState): # type: ignore
 
 
 class KeepkeyClient(TrezorClient):
-    def __init__(self, path: str, password: Optional[str] = None, expert: bool = False, chain: Chain = Chain.MAIN) -> None:
+    def __init__(
+            self,
+            path: str,
+            password: Optional[str] = None,
+            expert: bool = False,
+            chain: Chain = Chain.MAIN,
+            coin_type: CoinType = CoinType.BTC,
+    ) -> None:
         """
         The `KeepkeyClient` is a `HardwareWalletClient` for interacting with the Keepkey.
 
@@ -160,7 +167,7 @@ class KeepkeyClient(TrezorClient):
         if path.startswith("udp"):
             model.default_mapping.register(KeepkeyDebugLinkState)
 
-        super(KeepkeyClient, self).__init__(path, password, expert, chain, KEEPKEY_HID_IDS, KEEPKEY_WEBUSB_IDS, KEEPKEY_SIMULATOR_PATH, model)
+        super(KeepkeyClient, self).__init__(path, password, expert, chain, coin_type, KEEPKEY_HID_IDS, KEEPKEY_WEBUSB_IDS, KEEPKEY_SIMULATOR_PATH, model)
         self.type = 'Keepkey'
 
     def can_sign_taproot(self) -> bool:
@@ -172,7 +179,13 @@ class KeepkeyClient(TrezorClient):
         return False
 
 
-def enumerate(password: Optional[str] = None, expert: bool = False, chain: Chain = Chain.MAIN, allow_emulators: bool = False) -> List[Dict[str, Any]]:
+def enumerate(
+        password: Optional[str] = None,
+        expert: bool = False,
+        chain: Chain = Chain.MAIN,
+        coin_type: CoinType = CoinType.BTC,
+        allow_emulators: bool = False,
+) -> List[Dict[str, Any]]:
     results = []
     devs = hid.HidTransport.enumerate(usb_ids=KEEPKEY_HID_IDS)
     devs.extend(webusb.WebUsbTransport.enumerate(usb_ids=KEEPKEY_WEBUSB_IDS))

@@ -52,6 +52,7 @@ from ..psbt import (
 from ..common import (
     AddressType,
     Chain,
+    CoinType,
 )
 from functools import wraps
 from hashlib import sha256
@@ -90,8 +91,15 @@ def coldcard_exception(f: Callable[..., Any]) -> Callable[..., Any]:
 # This class extends the HardwareWalletClient for ColdCard specific things
 class ColdcardClient(HardwareWalletClient):
 
-    def __init__(self, path: str, password: Optional[str] = None, expert: bool = False, chain: Chain = Chain.MAIN) -> None:
-        super(ColdcardClient, self).__init__(path, password, expert, chain)
+    def __init__(
+            self,
+            path: str,
+            password: Optional[str] = None,
+            expert: bool = False,
+            chain: Chain = Chain.MAIN,
+            coin_type: CoinType = CoinType.BTC,
+    ) -> None:
+        super(ColdcardClient, self).__init__(path, password, expert, chain, coin_type)
         # Simulator hard coded pipe socket
         if path == CC_SIMULATOR_SOCK:
             self.device = ColdcardDevice(sn=path)
@@ -416,7 +424,13 @@ class ColdcardClient(HardwareWalletClient):
         return self.is_edge
 
 
-def enumerate(password: Optional[str] = None, expert: bool = False, chain: Chain = Chain.MAIN, allow_emulators: bool = True) -> List[Dict[str, Any]]:
+def enumerate(
+        password: Optional[str] = None,
+        expert: bool = False,
+        chain: Chain = Chain.MAIN,
+        coin_type: CoinType = CoinType.BTC,
+        allow_emulators: bool = True,
+) -> List[Dict[str, Any]]:
     results = []
     devices = hid.enumerate(COINKITE_VID, CKCC_PID)
     if allow_emulators:

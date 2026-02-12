@@ -23,6 +23,7 @@ from .commands import (
 from .common import (
     AddressType,
     Chain,
+    CoinType,
 )
 from .errors import (
     handle_errors,
@@ -60,7 +61,7 @@ def displayaddress_handler(args: argparse.Namespace, client: HardwareWalletClien
     return displayaddress(client, desc=args.desc, path=args.path, addr_type=args.addr_type)
 
 def enumerate_handler(args: argparse.Namespace) -> List[Dict[str, Any]]:
-    return enumerate(password=args.password, expert=args.expert, chain=args.chain, allow_emulators=args.allow_emulators)
+    return enumerate(password=args.password, expert=args.expert, chain=args.chain, coin_type=args.coin_type, allow_emulators=args.allow_emulators)
 
 def getmasterxpub_handler(args: argparse.Namespace, client: HardwareWalletClient) -> Dict[str, str]:
     return getmasterxpub(client, addrtype=args.addr_type, account=args.account)
@@ -139,6 +140,7 @@ def get_parser() -> HWIArgumentParser:
     parser.add_argument('--password', '-p', help='Device password if it has one (e.g. DigitalBitbox)')
     parser.add_argument('--stdinpass', help='Enter the device password on the command line', action='store_true')
     parser.add_argument('--chain', help='Select chain to work with', type=Chain.argparse, choices=list(Chain), default=Chain.MAIN) # type: ignore
+    parser.add_argument('--coin_type', help='Select coin type to work with', type=CoinType.argparse, choices=list(CoinType), default=CoinType.BTC) # type: ignore
     parser.add_argument('--debug', help='Print debug statements', action='store_true')
     parser.add_argument('--fingerprint', '-f', help='Specify the device to connect to using the first 4 bytes of the hash160 of the master public key. It will connect to the first device that matches this fingerprint.')
     parser.add_argument('--version', action='version', version='%(prog)s {}'.format(__version__))
@@ -278,12 +280,12 @@ def process_commands(cli_args: List[str]) -> Any:
 
     # Auto detect if we are using fingerprint or type to identify device
     if args.fingerprint or (args.device_type and not args.device_path):
-        client = find_device(args.password, args.device_type, args.fingerprint, args.expert, args.chain, args.allow_emulators)
+        client = find_device(args.password, args.device_type, args.fingerprint, args.expert, args.chain, args.coin_type, args.allow_emulators)
         if not client:
             return {'error': 'Could not find device with specified fingerprint or type', 'code': DEVICE_CONN_ERROR}
     elif args.device_type and args.device_path:
         with handle_errors(result=result, code=DEVICE_CONN_ERROR):
-            client = get_client(device_type, device_path, password, args.expert, args.chain)
+            client = get_client(device_type, device_path, password, args.expert, args.chain, args.coin_type)
         if 'error' in result:
             return result
     else:

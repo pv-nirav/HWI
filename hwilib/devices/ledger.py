@@ -32,6 +32,7 @@ from ..errors import (
 from ..common import (
     AddressType,
     Chain,
+    CoinType,
 )
 from .ledger_bitcoin.client import (
     createClient,
@@ -54,7 +55,7 @@ import hid
 from ..key import (
     ExtendedKey,
     get_bip44_purpose,
-    get_slip44_coin_type,
+    get_bip44_chain,
     H_,
     is_standard_path,
     KeyOriginInfo,
@@ -150,8 +151,15 @@ def ledger_exception(f: Callable[..., Any]) -> Any:
 # This class extends the HardwareWalletClient for Ledger Nano S and Nano X specific things
 class LedgerClient(HardwareWalletClient):
 
-    def __init__(self, path: str, password: Optional[str] = None, expert: bool = False, chain: Chain = Chain.MAIN,is_rgb: bool = False) -> None:
-        super(LedgerClient, self).__init__(path, password, expert, chain,is_rgb)
+    def __init__(
+            self,
+            path: str,
+            password: Optional[str] = None,
+            expert: bool = False,
+            chain: Chain = Chain.MAIN,
+            coin_type: CoinType = CoinType.BTC,
+    ) -> None:
+        super(LedgerClient, self).__init__(path, password, expert, chain, coin_type)
 
         is_debug = logging.getLogger().getEffectiveLevel() == logging.DEBUG
 
@@ -164,7 +172,7 @@ class LedgerClient(HardwareWalletClient):
             else:
                 self.transport_client = TransportClient(interface="hid", debug=is_debug, hid_path=path.encode())
 
-            self.client = createClient(self.transport_client, chain=self.chain, debug=is_debug,is_rgb=self.is_rgb)
+            self.client = createClient(self.transport_client, chain=self.chain, coin_type=self.coin_type, debug=is_debug)
         except NotSupportedError as e:
             raise DeviceConnectionError(e.args[2])
 
@@ -309,7 +317,7 @@ class LedgerClient(HardwareWalletClient):
                     )
             else:
                 def process_origin(origin: KeyOriginInfo) -> None:
-                    if not is_standard_path(origin.path, script_addrtype, self.chain,self.is_rgb):
+                    if not is_standard_path(origin.path, script_addrtype, self.chain, self.coin_type):
                         # TODO: Deal with non-default wallets
                         return
                     policy = self._get_singlesig_default_wallet_policy(script_addrtype, origin.path[2])
@@ -399,7 +407,7 @@ class LedgerClient(HardwareWalletClient):
         else:
             BadArgumentError("Unknown address type")
 
-        path = [H_(get_bip44_purpose(addr_type)), H_(get_slip44_coin_type(self.chain,self.is_rgb)), H_(account)]
+        path = [H_(get_bip44_purpose(addr_type)), H_(get_bip44_chain(self.chain, self.coin_type)), H_(account)]
 
         # Build a PubkeyProvider for the key we're going to use
         origin = KeyOriginInfo(self.get_master_fingerprint(), path)
@@ -432,7 +440,8 @@ class LedgerClient(HardwareWalletClient):
             origin = KeyOriginInfo(self.get_master_fingerprint(), path)
             wallet = WalletPolicy(name="", descriptor_template=template, keys_info=["[{}]".format(origin.to_string(hardened_char="'"))])
         else:
-            if not is_standard_path(path, addr_type, self.chain,self.is_rgb):
+            if not is_standard_path(path, addr_type, self.chain, self.coin_type):
+                print(f"-->> {path} | {addr_type} | {self.coin_type}")
                 raise BadArgumentError("Ledger requires BIP 44 standard paths")
 
             wallet = self._get_singlesig_default_wallet_policy(addr_type, path[2])
@@ -548,7 +557,13 @@ class LedgerClient(HardwareWalletClient):
         return isinstance(self.client, NewClient)
 
 
-def enumerate(password: Optional[str] = None, expert: bool = False, chain: Chain = Chain.MAIN, allow_emulators: bool = False) -> List[Dict[str, Any]]:
+def enumerate(
+    password: Optional[str] = None,
+    expert: bool = False,
+    chain: Chain = Chain.MAIN,
+    coin_type: CoinType = CoinType.BTC,
+    allow_emulators: bool = False,
+) -> List[Dict[str, Any]]:
     results = []
     devices = []
     devices.extend(hid.enumerate(LEDGER_VENDOR_ID, 0))
@@ -578,7 +593,7 @@ def enumerate(password: Optional[str] = None, expert: bool = False, chain: Chain
             client = None
             with handle_errors(common_err_msgs["enumerate"], d_data):
                 try:
-                    client = LedgerClient(path, password)
+                    client = LedgerClient(path, password, coin_type=coin_type)
                     d_data['fingerprint'] = client.get_master_fingerprint().hex()
                     d_data['needs_pin_sent'] = False
                     d_data['needs_passphrase_sent'] = False
